@@ -1,7 +1,12 @@
 import subprocess
 import re
 from pwn import log
+import time
 
+VERBOSE     = 0
+AGRESSIVE   = 0
+PURPLE      = "\033[95m"
+RESET       = "\033[0m"
 
 class single_ip:
   def __init__(self, ip:str):
@@ -27,30 +32,31 @@ class ip_range:
     self.ports = {}
 
   def host_discovery(self):
-    p = log.progress(f"Discovering hosts on range \033[95m{self.ip_range}\033[0m")
+    host_progress = log.progress(f"Discovering hosts on range {PURPLE}{self.ip_range}{RESET}")
     hosts = subprocess.run(["nmap", "-sn", f"{self.ip_range}"], capture_output=True, text=True)
-    # log.success(f"Discovered hosts on range  \033[95m{self.ip_range}\033[0m:")
     for ip in range(255):
       look_for_ip = f"{re.sub(r'[0-9]/[0-9][0-9]', '', self.ip_range)}" + str(ip)
-      if look_for_ip in hosts.stdout:
+      if re.search(rf'{re.escape(look_for_ip)}(?!\d)', hosts.stdout):
         self.hosts.append(look_for_ip)
     if self.hosts is None:
-      log.failure(f"No hosts were discovered on range \033[95m{self.ip_range}\033[0m")
+      host_progress.failure(f"{PURPLE}{len(self.hosts)}{RESET} hosts found.")
     else:
-      log.success(f"Discovered hosts on range  \033[95m{self.ip_range}\033[0m:")
-      i = 0
-      for host in self.hosts:
-        i += 1
-        branch = "├──"
-        if len(self.hosts) == i:
-          branch = "└──"
-        print(f"\033[1m\033[32m {branch} \033[0m \033[95m{host}\033[0m")
-
-    # TODO
+      host_progress.success(f"{PURPLE}{len(self.hosts)}{RESET} hosts found.")
+      if VERBOSE == 1:
+        for host in self.hosts:
+          log.info(f"{PURPLE}{host}{RESET}")
 
   def port_scan(self):
-    pass
-    # TODO
+    for host in self.hosts:
+      port_progress = log.progress(f"Starting ports scan on target {PURPLE}{host}{RESET}")
+      port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{host}"], capture_output=True,  text=True)
+      match = re.search(r'\[(.*?)\]', port_scan.stdout)
+      ports_content = match.group(1) # type: ignore
+      ports = [int(p) for p in re.findall(r'\d+', ports_content)]
+      port_progress.success(f"{PURPLE}{len(ports)}{RESET}.")
+      if VERBOSE == 1:
+        for port in ports:
+          log.info(f"{PURPLE}{port}{RESET}")
 
   def version_scan(self):
     pass
@@ -60,5 +66,7 @@ class ip_range:
     pass
     # TODO
 
-# TEST iprange = ip_range("192.168.1.0/24")
-# TEST iprange.host_discovery()
+VERBOSE = 1
+iprange = ip_range("192.168.1.0/24")
+iprange.host_discovery()
+iprange.port_scan()
