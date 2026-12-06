@@ -26,4 +26,4 @@ def print_banner():
       linea += colors[letra] + trozo + RESET
     print(linea)
 
-  print("                 \033[95mdesigned by foxploit\033[0m")
+  print("                 \033[95mdesigned by foxploit\033[0m\n")
