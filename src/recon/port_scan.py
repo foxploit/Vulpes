@@ -14,8 +14,15 @@ class single_ip:
     self.ports  = []
 
   def port_scan(self):
-    pass
-    # TODO
+    port_progress = log.progress(f"Scanning ports on target {self.ip}")
+    port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{self.ip}"], capture_output=True,  text=True)
+    match = re.match(r'\[(.*?)\]', port_scan.stdout)
+    ports_content = match.group(1) # type: ignore
+    self.ports = [int(p) for p in re.findall(r'\d+', ports_content)]
+    port_progress.success(f"{PURPLE}{len(self.ports)}{RESET}.")
+    if VERBOSE == 1:
+      for port in self.ports:
+        log.info(f"{PURPLE}{port}{RESET}.")
 
   def version_scan(self):
     pass
@@ -48,7 +55,7 @@ class ip_range:
 
   def port_scan(self):
     for host in self.hosts:
-      port_progress = log.progress(f"Starting ports scan on target {PURPLE}{host}{RESET}")
+      port_progress = log.progress(f"Scanning ports on target {PURPLE}{host}{RESET}")
       port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{host}"], capture_output=True,  text=True)
       match = re.search(r'\[(.*?)\]', port_scan.stdout)
       ports_content = match.group(1) # type: ignore
@@ -60,13 +67,16 @@ class ip_range:
 
   def version_scan(self):
     pass
-    # TODO
+    # TODO Hacer el escaner de versiones con nmap si o si.
 
   def scripts_scan(self):
     pass
-    # TODO
+    # TODO Hacer el escaner de scripts con nmap si o si.
 
 VERBOSE = 1
-iprange = ip_range("192.168.1.0/24")
-iprange.host_discovery()
-iprange.port_scan()
+singleip = single_ip("192.168.1.1")
+singleip.port_scan()
+
+#iprange = ip_range("192.168.1.0/24")
+#iprange.host_discovery()
+#iprange.port_scan()
