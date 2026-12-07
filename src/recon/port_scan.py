@@ -62,28 +62,40 @@ class ip_range:
   def port_scan(self):
     for host in self.hosts:
       port_progress = log.progress(f"Scanning ports on target {PURPLE}{host}{RESET}")
-      port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{host}", "--ulimit", "5000"], capture_output=True,  text=True)
+      port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{host}", "--ulimit", "5000"], capture_output=True, text=True)
       match = re.search(r'\[(.*?)\]', port_scan.stdout)
-      ports_content = match.group(1) # type: ignore
-      ports = [int(p) for p in re.findall(r'\d+', ports_content)]
+      if not match:
+        port_progress.failure("No open ports found")
+        continue
+      ports = [int(p) for p in re.findall(r'\d+', match.group(1))]
+      self.ports[host] = ports
       port_progress.success(f"{PURPLE}{len(ports)}{RESET}.")
       if VERBOSE == 1:
         for port in ports:
           log.info(f"{PURPLE}{port}{RESET}")
 
   def version_scan(self):
-    pass
-    # TODO Hacer el escaner de versiones con nmap si o si.
-
-  def scripts_scan(self):
-    pass
-    # TODO Hacer el escaner de scripts con nmap si o si.
+    versions_progress = log.progress("Scanning services & versions")
+    for host, ports in self.ports.items():
+      if not ports:
+        continue
+      log.info(f"Host {PURPLE}{host}{RESET}")
+      cmd = ["nmap", "-Pn", "-sV", "-p", ",".join(map(str, ports)), host]
+      if AGRESSIVE:
+        cmd[2:2] = ["-T4", "--min-rate", "1000"]
+      scan = subprocess.run(cmd, capture_output=True, text=True)
+      for port, service, version in re.findall(
+        r'^(\d+)/\w+[ \t]+open[ \t]+(\S+)(?:[ \t]+(.+))?$', scan.stdout, re.M
+      ):
+        log.success(f"{PURPLE}{port}{RESET} {GREEN}{service} -> {version.strip() or 'unknown'}{RESET}")
+    versions_progress.success()
 
 AGRESSIVE = 1
-singleip = single_ip("10.129.97.170")
-singleip.port_scan()
-singleip.version_scan()
+#singleip = single_ip("10.129.97.170")
+#singleip.port_scan()
+#singleip.version_scan()
 
-#iprange = ip_range("192.168.1.0/24")
-#iprange.host_discovery()
-#iprange.port_scan()
+iprange = ip_range("192.168.1.0/24")
+iprange.host_discovery()
+iprange.port_scan()
+iprange.version_scan()
