@@ -6,6 +6,7 @@ import time
 VERBOSE     = 0
 AGRESSIVE   = 0
 PURPLE      = "\033[95m"
+GREEN       = "\033[92m"
 RESET       = "\033[0m"
 
 class single_ip:
@@ -14,7 +15,7 @@ class single_ip:
     self.ports  = []
 
   def port_scan(self):
-    port_progress = log.progress(f"Scanning ports on target {self.ip}")
+    port_progress = log.progress(f"Scanning ports on target {PURPLE}{self.ip}{RESET}")
     port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{self.ip}", "--ulimit", "5000"], capture_output=True,  text=True)
     match = re.search(r'\[(.*?)\]', port_scan.stdout)
     ports_content = match.group(1) # type: ignore
@@ -25,12 +26,17 @@ class single_ip:
         log.info(f"{PURPLE}{port}{RESET}.")
 
   def version_scan(self):
-    pass
-    # TODO
-
-  def scripts_scan(self):
-    pass
-    # TODO
+    versions_progress = log.progress("Scanning services & versions")
+    ports = ",".join(map(str, self.ports))
+    cmd = ["nmap", "-Pn", "-sV", "-p", ports, self.ip]
+    if AGRESSIVE:
+      cmd[2:2] = ["-T4", "--min-rate", "1000"]
+    scan = subprocess.run(cmd, capture_output=True, text=True)
+    for port, service, version in re.findall(
+      r'^(\d+)/\w+[ \t]+open[ \t]+(\S+)(?:[ \t]+(.+))?$', scan.stdout, re.M
+    ):
+      log.success(f"{PURPLE}{port}{RESET} {GREEN}{service} -> {version.strip() or 'unknown'}{RESET}")
+    versions_progress.success()
 
 class ip_range:
   def __init__(self, ip_range:str):
@@ -73,9 +79,10 @@ class ip_range:
     pass
     # TODO Hacer el escaner de scripts con nmap si o si.
 
-VERBOSE = 1
-singleip = single_ip("192.168.1.1")
+AGRESSIVE = 1
+singleip = single_ip("10.129.97.170")
 singleip.port_scan()
+singleip.version_scan()
 
 #iprange = ip_range("192.168.1.0/24")
 #iprange.host_discovery()
