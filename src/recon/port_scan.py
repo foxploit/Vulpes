@@ -16,7 +16,7 @@ class single_ip:
   def port_scan(self):
     port_progress = log.progress(f"Scanning ports on target {self.ip}")
     port_scan = subprocess.run(["rustscan", "-g", "-n", "-a", f"{self.ip}", "--ulimit", "5000"], capture_output=True,  text=True)
-    match = re.match(r'\[(.*?)\]', port_scan.stdout)
+    match = re.search(r'\[(.*?)\]', port_scan.stdout)
     ports_content = match.group(1) # type: ignore
     self.ports = [int(p) for p in re.findall(r'\d+', ports_content)]
     port_progress.success(f"{PURPLE}{len(self.ports)}{RESET}.")
