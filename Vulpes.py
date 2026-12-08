@@ -38,4 +38,8 @@ if __name__ == "__main__":
       range.version_scan()
     else:
       range.host_discovery()
+  if args.taget:
+    target = single_ip(args.target, args.verbose, args.agressive)
+    target.port_scan()
+    target.version_scan()
 
