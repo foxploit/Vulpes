@@ -3,16 +3,16 @@ import re
 from pwn import log
 import time
 
-VERBOSE     = 0
-AGRESSIVE   = 0
 PURPLE      = "\033[95m"
 GREEN       = "\033[92m"
 RESET       = "\033[0m"
 
 class single_ip:
-  def __init__(self, ip:str):
-    self.ip           = ip
-    self.ports  = []
+  def __init__(self, ip:str, VERBOSE:bool = False, AGRESSIVE:bool = False):
+    self.ip            = ip
+    self.ports   = []
+    self.VERBOSE      = VERBOSE
+    self.AGRESSIVE   = AGRESSIVE
 
   def port_scan(self):
     port_progress = log.progress(f"Scanning ports on target {PURPLE}{self.ip}{RESET}")
@@ -21,7 +21,7 @@ class single_ip:
     ports_content = match.group(1) # type: ignore
     self.ports = [int(p) for p in re.findall(r'\d+', ports_content)]
     port_progress.success(f"{PURPLE}{len(self.ports)}{RESET}.")
-    if VERBOSE == 1:
+    if self.VERBOSE == True:
       for port in self.ports:
         log.info(f"{PURPLE}{port}{RESET}.")
 
@@ -29,7 +29,7 @@ class single_ip:
     versions_progress = log.progress("Scanning services & versions")
     ports = ",".join(map(str, self.ports))
     cmd = ["nmap", "-Pn", "-sV", "-p", ports, self.ip]
-    if AGRESSIVE:
+    if self.AGRESSIVE == True:
       cmd[2:2] = ["-T4", "--min-rate", "1000"]
     scan = subprocess.run(cmd, capture_output=True, text=True)
     for port, service, version in re.findall(
@@ -39,10 +39,12 @@ class single_ip:
     versions_progress.success()
 
 class ip_range:
-  def __init__(self, ip_range:str):
+  def __init__(self, ip_range:str, VERBOSE:bool = False, AGRESSIVE:bool = False):
     self.ip_range         = ip_range
     self.hosts      = []
     self.ports = {}
+    self.VERBOSE      = VERBOSE
+    self.AGRESSIVE   = AGRESSIVE
 
   def host_discovery(self):
     host_progress = log.progress(f"Discovering hosts on range {PURPLE}{self.ip_range}{RESET}")
@@ -55,7 +57,7 @@ class ip_range:
       host_progress.failure(f"{PURPLE}{len(self.hosts)}{RESET} hosts found.")
     else:
       host_progress.success(f"{PURPLE}{len(self.hosts)}{RESET} hosts found.")
-      if VERBOSE == 1:
+      if self.VERBOSE == True:
         for host in self.hosts:
           log.info(f"{PURPLE}{host}{RESET}")
 
@@ -70,7 +72,7 @@ class ip_range:
       ports = [int(p) for p in re.findall(r'\d+', match.group(1))]
       self.ports[host] = ports
       port_progress.success(f"{PURPLE}{len(ports)}{RESET}.")
-      if VERBOSE == 1:
+      if self.VERBOSE == True:
         for port in ports:
           log.info(f"{PURPLE}{port}{RESET}")
 
@@ -81,7 +83,7 @@ class ip_range:
         continue
       log.info(f"Host {PURPLE}{host}{RESET}")
       cmd = ["nmap", "-Pn", "-sV", "-p", ",".join(map(str, ports)), host]
-      if AGRESSIVE:
+      if self.AGRESSIVE == True:
         cmd[2:2] = ["-T4", "--min-rate", "1000"]
       scan = subprocess.run(cmd, capture_output=True, text=True)
       for port, service, version in re.findall(
@@ -89,13 +91,3 @@ class ip_range:
       ):
         log.success(f"{PURPLE}{port}{RESET} {GREEN}{service} -> {version.strip() or 'unknown'}{RESET}")
     versions_progress.success()
-
-AGRESSIVE = 1
-#singleip = single_ip("10.129.97.170")
-#singleip.port_scan()
-#singleip.version_scan()
-
-iprange = ip_range("192.168.1.0/24")
-iprange.host_discovery()
-iprange.port_scan()
-iprange.version_scan()
